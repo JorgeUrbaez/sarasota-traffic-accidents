@@ -1,0 +1,12 @@
+# R
+.Rhistory
+.Rproj.user/
+.RData
+
+# Large intermediate data files (not needed to reproduce the final visualization)
+data/traffic_STO.csv
+data/accidents_mco.csv
+data/accidents_tpa.csv
+
+# Kaggle source file (too large for GitHub — see README for download link)
+data/US_Accidents_March23.csv

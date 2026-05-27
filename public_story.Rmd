@@ -1,0 +1,487 @@
+---
+title: "The Sarasota Roads Worth Paying Attention To"
+subtitle: "A data story about when and where accidents happen in Sarasota, and what most drivers get wrong."
+output:
+  cleanrmd::html_document_clean:
+    theme: axist
+    toc: false
+    self_contained: TRUE
+    fig_width: 9
+    fig_height: 4.5
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE, out.width = "100%")
+library(tidyverse)
+library(ggmap)
+library(patchwork)
+register_stadiamaps(Sys.getenv("STADIA_KEY"))
+```
+
+```{r load-data, include=FALSE}
+srq <- read_csv("./data/SRQ_clean.csv")
+```
+
+```{r process-data, include=FALSE}
+srq <- srq |>
+  filter(
+    year %in% c(2017:2022)
+  )
+avg_acc <- srq |>
+  summarise(
+    avg = n()/(max(year) - min(year))
+  )
+
+srq <- srq |>
+    mutate(weather_group = case_when(
+      Weather_Condition %in% c("Clear", "Fair", "Fair / Windy")
+      ~ "Clear",
+
+      Weather_Condition %in% c("Overcast", "Mostly Cloudy", "Scattered Clouds", "Partly Cloudy", "Cloudy","Mostly Cloudy / Windy", "Partly Cloudy / Windy", "Cloudy / Windy")
+      ~ "Cloudy",
+
+      Weather_Condition %in% c("Thunderstorm", "T-Storm", "Heavy T-Storm", "Light Thunderstorms and Rain","Thunderstorms and Rain", "Light Rain with Thunder", "Thunder", "Thunder in the Vicinity", "T-Storm / Windy", "Heavy T-Storm / Windy","Thunder / Windy", "Heavy Thunderstorms and Rain")
+      ~ "Thunderstorm",
+
+      Weather_Condition %in% c("Light Rain", "Rain", "Heavy Rain", "Light Rain / Windy", "Rain / Windy", "Heavy Rain / Windy")
+      ~ "Rain",
+
+      Weather_Condition %in% c("Haze", "Fog", "Mist", "Funnel Cloud") ~ "Other",
+      is.na(Weather_Condition) ~ "Other",
+      TRUE ~ "Other"
+    ))
+
+srq <- srq |>
+  mutate(
+    weather_group = factor(
+      weather_group, levels = c("Clear", "Cloudy", "Rain", "Thunderstorm", "Other")
+    )
+  )
+```
+
+```{r load-road-data, include=FALSE}
+road_analysis <- read_csv("data/road_analysis.csv")
+```
+
+```{r create-srq-map, include=FALSE}
+srq_map <- srq |>
+    left_join(road_analysis |> select(street_norm, rate_per_10k), by =
+  "street_norm") |>
+    mutate(tier = case_when(
+      rate_per_10k < 30  ~ "Low",
+      rate_per_10k < 60  ~ "Medium",
+      rate_per_10k >= 60 ~ "High",
+      TRUE               ~ "Unmatched"
+    ), tier = factor(tier, levels = c("High", "Medium", "Low", "Unmatched")))
+```
+
+```{r get-basemap, include=FALSE}
+bbox <- c(left = -82.6, bottom = 27.18, right = -82.39, top = 27.44)
+sarasota_map <- get_stadiamap(bbox, zoom = 11, maptype = "alidade_smooth")
+```
+
+---
+
+*By Jorge Urbaez · May 2026*
+
+## Sarasota has a traffic problem. But is it the one you think?
+
+Most people assume traffic accidents happen mostly in bad weather or late at night. That's the intuitive answer. Looking at Sarasota's data between 2017 and 2022, it doesn't really check out.
+
+Sarasota averaged
+
+
+```{r panel1-yearly-chart, fig.height=4.2}
+
+ggplot() +
+  geom_text(aes(x = 0, y = 0, label = "2,935"),
+            size = 40, fontface = "bold", color = "#e34a33") +
+  theme_void()
+```
+
+About **8** crashes a day. This analysis is specifically about when and where those accidents happened, and what the raw counts don't show on their own.
+
+---
+
+## The assumed culprits don't show up in the data
+
+If weather and darkness were behind most accidents, we'd expect to see them spike in bad conditions and at night. That's not what the numbers show.
+
+```{r weather-chart, fig.cap="Accidents by weather condition, as a share of total.", fig.height=4.5}
+srq|>
+  count(weather_group)|>
+  mutate(pct = n / sum(n))|>
+  ggplot(aes(x = fct_rev(weather_group), y = pct, fill = weather_group))+
+
+  geom_col()+
+
+   scale_fill_manual(values = c(
+    "Clear"       = "#e34a33",
+    "Cloudy"      = "gray80",
+    "Rain"        = "gray80",
+    "Thunderstorm"= "gray80",
+    "Other"       = "gray80"
+    ))+
+  scale_y_continuous(labels = scales::percent, expand = c(0,0.04))+
+  scale_x_discrete(expand = c(0,0))+
+
+  labs(
+    title = "Most Accidents Happened in Clear Weather",
+    subtitle = "Sarasota, Florida (2017-2022)",
+    x = "",
+    y = ""
+  )+
+
+  theme_minimal()+
+  theme(
+    plot.title = element_text(size = 19, face = "bold"),
+    plot.subtitle = element_text(size = 16),
+    axis.text.x = element_text(size = 14),
+    axis.text.y = element_text(size = 14),
+    legend.position = "none"
+    )+
+
+  annotate("text",
+           x = "Clear",
+           y = 0.68 ,
+           label = "63%",
+           size = 5,
+           color = "black",
+           family = "sans",
+           fontface = "bold")+
+
+  annotate("text",
+           x = "Cloudy",
+           y = 0.34 ,
+           label = "29%",
+           size = 5,
+           color = "black",
+           family = "sans",
+           fontface = "bold")+
+
+  annotate("text",
+           x = "Rain",
+           y = 0.09 ,
+           label = "4%",
+           size = 5,
+           color = "black",
+           family = "sans",
+           fontface = "bold")+
+
+  annotate("text",
+           x = "Thunderstorm",
+           y = 0.08 ,
+           label = "3%",
+           size = 5,
+           color = "black",
+           family = "sans",
+           fontface = "bold")+
+
+  annotate("text",
+           x = "Other",
+           y = 0.05 ,
+           label = "1%",
+           size = 5,
+           color = "black",
+           family = "sans",
+           fontface = "bold")+
+
+  coord_flip()
+```
+
+```{r daynight-chart, fig.cap="Day vs. night split.", fig.height=3.2}
+srq |>
+  count(Sunrise_Sunset) |>
+  mutate(pct = n / sum(n),
+         Sunrise_Sunset = factor(Sunrise_Sunset, levels = c("Night", "Day")
+                                 )) |>
+  ggplot(aes(x = pct, y = "", fill = Sunrise_Sunset)) +
+  geom_col() +
+  scale_fill_manual(values = c("Day" = "#e34a33", "Night" = "gray80")) +
+
+  labs(
+    title = "Most Accidents Happened During Daylight",
+    subtitle = "Sarasota, Florida (2017–2022)",
+    x = "",
+    y = "",
+    fill = ""
+    ) +
+  annotate("text", x = 0.89, y = 1, label = "Night\n24%",
+           color = "black", fontface = "bold", size = 6) +
+  annotate("text", x = 0.39, y = 1, label = "Day\n76%",
+           color = "white", fontface = "bold", size = 6)+
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 19, face = "bold"),
+    plot.subtitle = element_text(size = 16),
+    axis.text.x = element_text(size = 12),
+    legend.position = "none"
+    )
+```
+
+**63% of accidents happened in clear weather, and 76% happened during daylight.** Rain and darkness barely factor in. Most accidents happened in conditions most drivers would consider perfectly fine.
+
+What does track with the data is time of day.
+
+```{r hourly-chart, fig.cap="Accidents by hour of day, 2017–2022.", fig.height=4.2}
+ggplot(srq, aes(x = hour, fill = hour %in% c(7,8, 14,15,16,17))) +
+  geom_bar() +
+  scale_x_continuous(breaks = c(0, 3, 6, 9, 12, 15, 18, 21),
+                     labels =c("12AM", "3AM", "6AM", "9AM", "12PM", "3PM", "6PM", "9PM")) +
+  scale_y_continuous(labels = scales::comma, expand = c(0, 0)) +
+   scale_fill_manual(values = c(
+    "TRUE"       = "#e34a33",
+    "FALSE"      = "gray80"
+    ))+
+  annotate("text", x = 7.5, y = 1300, label = "AM Rush\n7–8 AM",
+           color = "#e34a33", fontface = "bold", size = 3.5) +
+
+  annotate("text", x = 19, y = 1300, label = "PM Rush\n2–5 PM",
+           color = "#e34a33", fontface = "bold", size = 3.5)+
+
+  labs(
+    title = "Accidents Peak During Rush Hour",
+    subtitle = "Sarasota, Florida (2017–2022)",
+    x = "",
+    y = "Number of Accidents"
+    ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 19, face = "bold"),
+    plot.subtitle = element_text(size = 16),
+    axis.text.x = element_text(size = 12),
+    axis.text.y = element_text(size = 12),
+    legend.position = "none",
+    )
+```
+
+The highest counts are at 8 AM and again between 2 and 5 PM, right in line with morning and afternoon commutes. More cars on the road at the same time means more chances for accidents. Weather wasn't moving the needle; volume was.
+
+---
+
+## The map that tells the wrong story
+
+Plotting every accident on a map, the busiest roads show up the most: US-41, I-75, the main commercial corridors running through the county.
+
+```{r raw-count-map, fig.cap="Accident locations, 2017–2022.", fig.height=5.8}
+ggmap(sarasota_map, padding = 0) +
+  geom_point(data = srq_map,
+             aes(x = Start_Lng, y = Start_Lat), color = "#e34a33", alpha = 0.3, size = 0.7)+
+  labs(
+    title = "Where Accidents Happened in Sarasota",
+    x = "",
+    y = ""
+    ) +
+
+    theme(
+      plot.margin = margin(0,0,0,0),
+      axis.title = element_blank(),
+      axis.text = element_blank(),
+      axis.ticks = element_blank(),
+      plot.title = element_text(size = 19, face = "bold", hjust = 0.5),
+      plot.subtitle = element_text(size = 14, hjust = 0.5)
+      )+
+  annotate("text", x = -82.43, y = 27.35, label = "I-75",
+           color = "black", fontface = "bold", size = 3.5, angle = 270) +
+  annotate("text", x = -82.56, y = 27.36, label = "US-41",
+           color = "black", fontface = "bold", size = 3.5, angle = 290)
+```
+
+The pattern on the raw count map makes sense — the roads that show the most accidents tend to run through the busiest and most commercially dense parts of the county, where more cars are moving through at any given time. That's real information, and it matters for things like city planning and emergency response.
+
+But it doesn't answer a different question: which roads are disproportionately dangerous per trip taken? To get at that, we can divide the accident count by daily traffic volume using a measure called AADT (Annual Average Daily Traffic). This gives us an accident rate per 10,000 vehicles.
+
+When you control for traffic volume, some roads that looked alarming on the count map become less so, and some quieter roads start to stand out.
+
+```{r bubble-chart, fig.cap="Each bubble is a road. Size = total accidents; color = accident rate per 10,000 vehicles.", fig.height=5.2}
+road_analysis |>
+    filter(!is.na(AADT)) |>
+    mutate(tier = factor(case_when(
+      rate_per_10k < 30 ~ "Low",
+      rate_per_10k < 60 ~ "Medium",
+      TRUE               ~ "High"
+    ), levels = c("High", "Medium", "Low"))) |>
+    ggplot(aes(x = AADT, y = rate_per_10k, size = n_accidents, color = tier, label =
+   street_norm)) +
+    geom_point(alpha = 0.7) +
+
+
+    scale_color_manual(values = c(
+      "High"   = "#C0392B",
+      "Medium" = "#fdbb84",
+      "Low"    = "#fee8c8"
+    )) +
+
+    scale_size_continuous(range = c(3, 20), name = "Bubble size = raw accident
+  count") +
+
+    scale_x_continuous(labels = scales::comma) +
+
+
+    annotate("text", x = 8000, y = 86, label = "Bee Ridge Rd",
+           color = "#e34a33", fontface = "bold", size = 3.5, hjust = 0) +
+  annotate("text", x = 28000, y = 79, label = "Beneva Rd",
+           color = "#e34a33", fontface = "bold", size = 3.5, hjust = 0) +
+  annotate("text", x = 62000, y = 69, label = "US-41 Tamiami Trl",
+           color = "#e34a33", fontface = "bold", size = 3.5)+
+  annotate("text", x = 8000, y = 63, label = "Clark Rd",
+           color = "#e34a33", fontface = "bold", size = 3.5)+
+
+  annotate("text", x = 98000, y = 42, label = "I-75",
+           color = "#fdbb84", fontface = "bold", size = 4) +
+
+
+    labs(
+      title = "High Traffic ≠ High Risk",
+      subtitle = "",
+      x = "Daily Traffic Volume (AADT)",
+      y = "Accidents per 10,000 vehicles",
+      color = "Accident Rate Level"
+    ) +
+
+    theme_minimal() +
+    theme(
+      plot.title = element_text(size = 19, face = "bold"),
+      plot.subtitle = element_text(size = 14),
+      axis.text = element_text(size = 12),
+      legend.position = "right"
+    )
+```
+
+I-75 has a rate of around 42 accidents per 10,000 vehicles. Bee Ridge Road carries less than a quarter of that traffic and has a rate closer to 76. That's a road most Sarasota drivers probably don't think twice about.
+
+```{r rate-map, fig.cap="Same accidents, now colored by accident rate per 10,000 vehicles.", fig.height=5.8}
+ggmap(sarasota_map, padding = 0) +
+    geom_point(data = srq_map |> arrange(tier),
+               aes(x = Start_Lng, y = Start_Lat, color = tier),
+               alpha = 0.5, size = 0.6) +
+    scale_color_manual(values = c(
+      "Low"       = "#fee8c8",
+      "Medium"    = "#fdbb84",
+      "High"      = "#e34a33",
+      "Unmatched" = "gray80"
+    ),
+    breaks = c("High", "Medium", "Low")
+      ) +
+    labs(
+      title = "Some Quieter Roads Were Sarasota's Most Dangerous",
+      subtitle = "Colored by accidents per 10,000 daily vehicles",
+      color = "Rate Tier"
+    ) +
+  annotate("text", x = -82.45, y = 27.305, label = "Bee Ridge Rd",
+           color = "#e34a33", fontface = "bold", size = 3) +
+  annotate("text", x = -82.49, y = 27.325, label = "Beneva Rd",
+           color = "#e34a33", fontface = "bold", size = 3, angle =270)+
+    theme(
+      axis.title = element_blank(),
+      axis.text = element_blank(),
+      axis.ticks = element_blank(),
+      plot.title = element_text(size = 19, face = "bold", hjust = 0.5),
+      plot.subtitle = element_text(size = 14, hjust = 0.5),
+      legend.position = "top"
+    )+
+  guides(color = guide_legend(override.aes = list(size = 4, alpha = 1)))
+```
+
+---
+
+## So which roads are actually worth worrying about?
+
+The roads with the highest accident rates aren't the highways. They tend to be mid-volume roads that see enough daily traffic to accumulate accidents, but don't have the same controlled-access design that keeps major corridors safer per trip. Things like commercial driveways entering fast-moving lanes, or speed limits that don't really match the road design, likely play a role here.
+
+Bee Ridge Road and Beneva Road are the clearest examples. Bee Ridge has a rate of around 76 accidents per 10,000 vehicles — nearly double I-75's rate of 42 — while carrying less than a quarter of its daily traffic. Beneva Road is close behind at 72. These are roads most Sarasota drivers use regularly without thinking twice about them.
+
+---
+
+## Two different questions, two different maps
+
+Both maps show real information. They just answer different questions.
+
+```{r side-by-side-maps, fig.cap="Left: raw accident counts. Right: accident rate per 10,000 vehicles.", fig.width=11, fig.height=5.5}
+map_count <- ggmap(sarasota_map, padding = 0) +
+  geom_point(data = srq_map,
+             aes(x = Start_Lng, y = Start_Lat), color = "#e34a33", alpha = 0.3, size = 0.7)+
+  labs(
+    subtitle = "Where Most Accidents \nHappened",
+    x = "",
+    y = ""
+    ) +
+
+    theme(
+      axis.title = element_blank(),
+      axis.text = element_blank(),
+      axis.ticks = element_blank(),
+      plot.title = element_text(size = 19, face = "bold", hjust = 0.5),
+      plot.subtitle = element_text(size = 14, hjust = 0.5)
+      )+
+  annotate("text", x = -82.43, y = 27.35, label = "I-75",
+           color = "black", fontface = "bold", size = 3.5, angle = 270) +
+  annotate("text", x = -82.56, y = 27.36, label = "US-41",
+           color = "black", fontface = "bold", size = 3.5, angle = 290)
+
+
+map_rate <- ggmap(sarasota_map, padding = 0) +
+    geom_point(data = srq_map |> arrange(tier),
+               aes(x = Start_Lng, y = Start_Lat, color = tier),
+               alpha = 0.6, size = 0.8) +
+    scale_color_manual(values = c(
+      "Low"       = "#fee8c8",
+      "Medium"    = "#fdbb84",
+      "High"      = "#e34a33",
+      "Unmatched" = "gray80"
+    ),
+    breaks = c("High", "Medium", "Low")
+      ) +
+    labs(
+      subtitle = "Where Each Driver \nFaced the Highest Risk",
+      color = "Accident Rate"
+    ) +
+  annotate("text", x = -82.45, y = 27.305, label = "Bee Ridge Rd",
+           color = "#e34a33", fontface = "bold", size = 3) +
+  annotate("text", x = -82.49, y = 27.325, label = "Beneva Rd",
+           color = "#e34a33", fontface = "bold", size = 3, angle =270)+
+    theme(
+      axis.title = element_blank(),
+      axis.text = element_blank(),
+      axis.ticks = element_blank(),
+      plot.title = element_text(size = 19, face = "bold", hjust = 0.5),
+      plot.subtitle = element_text(size = 14, hjust = 0.5),
+      legend.position = c(0.50,0.04),
+      legend.direction = "horizontal",
+      legend.key.size = unit(0.3, "cm"),
+      legend.text = element_text(size = 8),
+      legend.title = element_text(size = 9)
+    )+
+  guides(color = guide_legend(override.aes = list(size = 4, alpha = 1)))
+
+
+map_count+map_rate
+```
+
+The raw-count map is useful for understanding where the accident burden falls across the city. That's relevant for traffic planning and emergency response. Roads like US-41 and I-75 belong in that conversation.
+
+The rate map is more useful for thinking about personal risk per trip. That's where roads like Bee Ridge and Beneva come up. Using only one of these views gives you an incomplete picture — raw counts show where accidents pile up, rates show where the road itself is more likely to cause one.
+
+---
+
+## Sources and notes
+
+**Accident data**
+
+US-Accidents (2016–2023), compiled by Sobhan Moosavi, Mohammad Hossein Samavatian, Srinivasan Parthasarathy, Radu Teodorescu, and Rajiv Ramnath at The Ohio State University. Available on Kaggle. Data was collected via the MapQuest Traffic and Microsoft Bing Map Traffic APIs. Dataset paper: arXiv:1909.09638.
+
+**Traffic volume data**
+
+Annual Average Daily Traffic (AADT) — Florida Department of Transportation (FDOT), 2024.
+
+**R packages**
+
+- tidyverse — Wickham et al. (2019)
+- ggmap — Kahle & Wickham (2013)
+- patchwork — Pedersen (2024)
+- cleanrmd — Aden-Buie (2023)
+- Map tiles: Stadia Maps API
+
+**AI use**
+
+Claude Sonnet 4.6 (Anthropic) was used to assist with cleaning and processing the FDOT AADT data and writing improvements. All other analysis, visualization was done by the author.

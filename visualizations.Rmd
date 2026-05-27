@@ -1,0 +1,509 @@
+---
+title: "Final Visualizations"
+author: "Jorge Urbaez"
+date: "2026-05-09"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(ggmap)
+register_stadiamaps(Sys.getenv("STADIA_KEY"))
+
+```
+
+```{r}
+srq <- read_csv("./data/SRQ_clean.csv")
+
+```
+
+
+```{r 1 }
+
+srq <- srq|>
+  filter(
+    year %in% c(2017:2022)
+  )
+avg_acc <- srq|>
+  summarise(
+    avg = n()/(max(year) - min(year))
+  )
+
+ggplot(srq, aes(x = year))+
+  geom_bar(fill = "#e34a33")+
+  geom_hline(yintercept = avg_acc[[1]], linetype = "dashed", color = "#555555", linewidth = 1.08)+
+  annotate("text", 
+           x = 2017+0.45, 
+           y = avg_acc[[1]] + 300,
+           label = "Annual mean: 2,935",
+           size = 5,
+           color = "#555555", 
+           family = "sans", 
+           fontface = "bold")+
+  scale_x_continuous(breaks = 2017:2022)+
+  scale_y_continuous(labels = scales::comma, expand = c(0,0))+
+  labs(
+    title = "Sarasota City Traffic Accidents (2017-2022)",
+    x = "",
+    y = "",
+  )+
+  theme_minimal()+
+  theme(
+    plot.title = element_text(size = 19, face ="bold"),
+    axis.text.x = element_text(size = 13),
+    axis.text.y = element_text(size = 13)
+    
+  )
+
+```
+
+
+```{r}
+
+ggplot() +
+  geom_text(aes(x = 0, y = 0, label = "2,935"),
+            size = 40, fontface = "bold", color = "#e34a33") +
+  theme_void()
+```
+
+
+```{r}
+
+srq <- srq |>
+    mutate(weather_group = case_when(
+      Weather_Condition %in% c("Clear", "Fair", "Fair / Windy")
+      ~ "Clear",
+      
+      Weather_Condition %in% c("Overcast", "Mostly Cloudy", "Scattered Clouds", "Partly Cloudy", "Cloudy","Mostly Cloudy / Windy", "Partly Cloudy / Windy", "Cloudy / Windy")
+      ~ "Cloudy",
+      
+      Weather_Condition %in% c("Thunderstorm", "T-Storm", "Heavy T-Storm", "Light Thunderstorms and Rain","Thunderstorms and Rain", "Light Rain with Thunder", "Thunder", "Thunder in the Vicinity", "T-Storm / Windy", "Heavy T-Storm / Windy","Thunder / Windy", "Heavy Thunderstorms and Rain")
+      ~ "Thunderstorm",
+      
+      Weather_Condition %in% c("Light Rain", "Rain", "Heavy Rain", "Light Rain / Windy", "Rain / Windy", "Heavy Rain / Windy")
+      ~ "Rain",
+      
+      Weather_Condition %in% c("Haze", "Fog", "Mist", "Funnel Cloud") ~ "Other",
+      is.na(Weather_Condition) ~ "Other",
+      TRUE ~ "Other"
+    ))
+
+
+
+
+
+srq <- srq|>
+  mutate(
+    weather_group = factor(
+      weather_group, levels = c("Clear", "Cloudy", "Rain", "Thunderstorm", "Other")
+    )
+  )
+
+
+ggplot(srq, aes(x = (weather_group), fill = weather_group))+
+  
+  geom_bar()+
+  
+  scale_fill_manual(values = c(
+    "Clear"       = "#e34a33",
+    "Cloudy"      = "gray80",
+    "Rain"        = "gray80",
+    "Thunderstorm"= "gray80",
+    "Other"       = "gray80"
+    ))+
+  
+  scale_y_continuous(labels = scales::comma, expand = c(0,0))+
+  
+  labs(
+    title = "Traffic Accidents by Weather Condition",
+    subtitle = "Sarasota, Florida (2017–2022)",
+    x = "Weather Condition",
+    y = "",
+    )+
+  
+  annotate("text", 
+           x = "Clear",
+           y = 8500 ,
+           label = "9,200 \n(62%)",
+           size = 5,
+           color = "white", 
+           family = "sans", 
+           fontface = "bold")+
+  
+  theme_minimal()+
+  
+  theme(
+    plot.title = element_text(size = 19, face ="bold"),
+    plot.subtitle = element_text(size = 16),
+    axis.text.y = element_text(size = 13),
+    axis.text.x = element_text(size = 13),
+    legend.position = "none"
+    )
+
+```
+
+```{r}
+srq|>
+  count(weather_group)|>
+  mutate(pct = n / sum(n))|>
+  ggplot(aes(x = fct_rev(weather_group), y = pct, fill = weather_group))+
+  
+  geom_col()+
+  
+   scale_fill_manual(values = c(
+    "Clear"       = "#e34a33",
+    "Cloudy"      = "gray80",
+    "Rain"        = "gray80",
+    "Thunderstorm"= "gray80",
+    "Other"       = "gray80"
+    ))+
+  scale_y_continuous(labels = scales::percent, expand = c(0,0.04))+
+  scale_x_discrete(expand = c(0,0))+
+  
+  labs(
+    title = "Most Accidents Happened in Clear Weather",
+    subtitle = "Sarasota, Florida (2017-2022)",
+    x = "",
+    y = ""
+  )+
+  
+  theme_minimal()+
+  theme(
+    plot.title = element_text(size = 19, face = "bold"),
+    plot.subtitle = element_text(size = 16),
+    axis.text.x = element_text(size = 14),
+    axis.text.y = element_text(size = 14),
+    legend.position = "none"
+    )+
+  
+  annotate("text", 
+           x = "Clear",
+           y = 0.68 ,
+           label = "63%",
+           size = 5,
+           color = "black", 
+           family = "sans", 
+           fontface = "bold")+
+  
+  annotate("text", 
+           x = "Cloudy",
+           y = 0.34 ,
+           label = "29%",
+           size = 5,
+           color = "black", 
+           family = "sans", 
+           fontface = "bold")+
+
+  annotate("text", 
+           x = "Rain",
+           y = 0.09 ,
+           label = "4%",
+           size = 5,
+           color = "black", 
+           family = "sans", 
+           fontface = "bold")+
+
+  annotate("text", 
+           x = "Thunderstorm",
+           y = 0.08 ,
+           label = "3%",
+           size = 5,
+           color = "black", 
+           family = "sans", 
+           fontface = "bold")+
+  
+  annotate("text", 
+           x = "Other",
+           y = 0.05 ,
+           label = "1%",
+           size = 5,
+           color = "black", 
+           family = "sans", 
+           fontface = "bold")+
+  
+  coord_flip()
+  
+
+```
+
+
+
+```{r}
+srq |>
+  count(Sunrise_Sunset) |>
+  mutate(pct = n / sum(n), 
+         Sunrise_Sunset = factor(Sunrise_Sunset, levels = c("Night", "Day")
+                                 )) |>
+  ggplot(aes(x = pct, y = "", fill = Sunrise_Sunset)) +
+  geom_col() +
+  scale_fill_manual(values = c("Day" = "#e34a33", "Night" = "gray80")) +
+  
+  labs(
+    title = "Most Accidents Happened During Daylight",
+    subtitle = "Sarasota, Florida (2017–2022)",
+    x = "",
+    y = "",
+    fill = ""
+    ) +
+  annotate("text", x = 0.89, y = 1, label = "Night\n24%",
+           color = "black", fontface = "bold", size = 6) +
+  annotate("text", x = 0.39, y = 1, label = "Day\n76%",
+           color = "white", fontface = "bold", size = 6)+
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 19, face = "bold"),
+    plot.subtitle = element_text(size = 16),
+    axis.text.x = element_text(size = 12),
+    legend.position = "none"
+    )
+```
+
+
+```{r}
+ggplot(srq, aes(x = hour, fill = hour %in% c(7,8, 14,15,16,17))) +
+  geom_bar() +
+  scale_x_continuous(breaks = c(0, 3, 6, 9, 12, 15, 18, 21),
+                     labels =c("12AM", "3AM", "6AM", "9AM", "12PM", "3PM", "6PM", "9PM")) +
+  scale_y_continuous(labels = scales::comma, expand = c(0, 0)) +
+   scale_fill_manual(values = c(
+    "TRUE"       = "#e34a33",
+    "FALSE"      = "gray80"
+    ))+
+  annotate("text", x = 7.5, y = 1300, label = "AM Rush\n7–8 AM", 
+           color = "#e34a33", fontface = "bold", size = 3.5) +
+  
+  annotate("text", x = 19, y = 1300, label = "PM Rush\n2–5 PM",
+           color = "#e34a33", fontface = "bold", size = 3.5)+
+  
+  labs(
+    title = "Accidents Peak During Rush Hour",
+    subtitle = "Sarasota, Florida (2017–2022)",
+    x = "",
+    y = "Number of Accidents"
+    ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 19, face = "bold"),
+    plot.subtitle = element_text(size = 16),
+    axis.text.x = element_text(size = 12),
+    axis.text.y = element_text(size = 12),
+    legend.position = "none",
+    )
+```
+
+-----------------------
+
+
+```{r}
+road_analysis <- read_csv("data/road_analysis.csv")
+
+```
+
+
+```{r}
+srq_map <- srq |>
+    left_join(road_analysis |> select(street_norm, rate_per_10k), by =
+  "street_norm") |>
+    mutate(tier = case_when(
+      rate_per_10k < 30  ~ "Low",
+      rate_per_10k < 60  ~ "Medium",
+      rate_per_10k >= 60 ~ "High",
+      TRUE               ~ "Unmatched"
+    ), tier = factor(tier, levels = c("High", "Medium", "Low", "Unmatched")))
+```
+
+
+```{r }
+bbox <- c(left = -82.6, bottom = 27.18, right = -82.39, top = 27.44)
+sarasota_map <- get_stadiamap(bbox, zoom = 11, maptype = "alidade_smooth")
+```
+
+
+```{r fig.align='center', warning=FALSE, message=FALSE}
+ggmap(sarasota_map, padding = 0) +
+  geom_point(data = srq_map,
+             aes(x = Start_Lng, y = Start_Lat), color = "#e34a33", alpha = 0.3, size = 0.7)+
+  labs(
+    title = "Where Accidents Happened in Sarasota",
+    x = "",
+    y = ""
+    ) +
+  
+    theme(
+      plot.margin = margin(0,0,0,0),
+      axis.title = element_blank(),
+      axis.text = element_blank(),
+      axis.ticks = element_blank(),
+      plot.title = element_text(size = 19, face = "bold", hjust = 0.5),
+      plot.subtitle = element_text(size = 14, hjust = 0.5)
+      )+
+  annotate("text", x = -82.43, y = 27.35, label = "I-75",
+           color = "black", fontface = "bold", size = 3.5, angle = 270) +
+  annotate("text", x = -82.56, y = 27.36, label = "US-41",
+           color = "black", fontface = "bold", size = 3.5, angle = 290)
+  
+
+```
+
+
+
+```{r warning=FALSE }
+ggmap(sarasota_map, padding = 0) +
+    geom_point(data = srq_map |> arrange(tier),
+               aes(x = Start_Lng, y = Start_Lat, color = tier),
+               alpha = 0.5, size = 0.6) +
+    scale_color_manual(values = c(
+      "Low"       = "#fee8c8",
+      "Medium"    = "#fdbb84",
+      "High"      = "#e34a33",
+      "Unmatched" = "gray80"
+    ),
+    breaks = c("High", "Medium", "Low")
+      ) +
+    labs(
+      title = "Some Quieter Roads Were Sarasota's Most Dangerous",
+      subtitle = "Colored by accidents per 10,000 daily vehicles",
+      color = "Rate Tier"
+    ) +
+  annotate("text", x = -82.45, y = 27.305, label = "Bee Ridge Rd",
+           color = "#e34a33", fontface = "bold", size = 3) +
+  annotate("text", x = -82.49, y = 27.325, label = "Beneva Rd",
+           color = "#e34a33", fontface = "bold", size = 3, angle =270)+
+    theme(
+      axis.title = element_blank(),
+      axis.text = element_blank(),
+      axis.ticks = element_blank(),
+      plot.title = element_text(size = 19, face = "bold", hjust = 0.5),
+      plot.subtitle = element_text(size = 14, hjust = 0.5),
+      legend.position = "top"
+    )+
+  guides(color = guide_legend(override.aes = list(size = 4, alpha = 1)))
+
+
+```
+
+
+```{r}
+road_analysis |>
+    filter(!is.na(AADT)) |>
+    mutate(tier = factor(case_when(
+      rate_per_10k < 30 ~ "Low",
+      rate_per_10k < 60 ~ "Medium",
+      TRUE               ~ "High"
+    ), levels = c("High", "Medium", "Low"))) |>
+    ggplot(aes(x = AADT, y = rate_per_10k, size = n_accidents, color = tier, label =
+   street_norm)) +
+    geom_point(alpha = 0.7) +
+
+  
+    scale_color_manual(values = c(
+      "High"   = "#C0392B",
+      "Medium" = "#fdbb84",
+      "Low"    = "#fee8c8"
+    )) +
+  
+    scale_size_continuous(range = c(3, 20), name = "Bubble size = raw accident
+  count") +
+  
+    scale_x_continuous(labels = scales::comma) +
+  
+  
+    annotate("text", x = 8000, y = 86, label = "Bee Ridge Rd",
+           color = "#e34a33", fontface = "bold", size = 3.5, hjust = 0) +
+  annotate("text", x = 28000, y = 79, label = "Beneva Rd",
+           color = "#e34a33", fontface = "bold", size = 3.5, hjust = 0) +
+  annotate("text", x = 62000, y = 69, label = "US-41 Tamiami Trl",
+           color = "#e34a33", fontface = "bold", size = 3.5)+
+  annotate("text", x = 8000, y = 63, label = "Clark Rd",
+           color = "#e34a33", fontface = "bold", size = 3.5)+
+ 
+  annotate("text", x = 98000, y = 42, label = "I-75",
+           color = "#fdbb84", fontface = "bold", size = 4) +
+  
+  
+    labs(
+      title = "High Traffic ≠ High Risk",
+      subtitle = "",
+      x = "Daily Traffic Volume (AADT)",
+      y = "Accidents per 10,000 vehicles",
+      color = "Accident Rate Level"
+    ) +
+  
+    theme_minimal() +
+    theme(
+      plot.title = element_text(size = 19, face = "bold"),
+      plot.subtitle = element_text(size = 14),
+      axis.text = element_text(size = 12),
+      legend.position = "right"
+    )
+```
+
+
+
+```{r warning=FALSE}
+library(patchwork)
+
+map_count <- ggmap(sarasota_map, padding = 0) +
+  geom_point(data = srq_map,
+             aes(x = Start_Lng, y = Start_Lat), color = "#e34a33", alpha = 0.3, size = 0.7)+
+  labs(
+    subtitle = "Where Most Accidents \nHappened",
+    x = "",
+    y = ""
+    ) +
+  
+    theme(
+      axis.title = element_blank(),
+      axis.text = element_blank(),
+      axis.ticks = element_blank(),
+      plot.title = element_text(size = 19, face = "bold", hjust = 0.5),
+      plot.subtitle = element_text(size = 14, hjust = 0.5)
+      )+
+  annotate("text", x = -82.43, y = 27.35, label = "I-75",
+           color = "black", fontface = "bold", size = 3.5, angle = 270) +
+  annotate("text", x = -82.56, y = 27.36, label = "US-41",
+           color = "black", fontface = "bold", size = 3.5, angle = 290)
+  
+
+
+
+
+
+map_rate <- ggmap(sarasota_map, padding = 0) +
+    geom_point(data = srq_map |> arrange(tier),
+               aes(x = Start_Lng, y = Start_Lat, color = tier),
+               alpha = 0.6, size = 0.8) +
+    scale_color_manual(values = c(
+      "Low"       = "#fee8c8",
+      "Medium"    = "#fdbb84",
+      "High"      = "#e34a33",
+      "Unmatched" = "gray80"
+    ),
+    breaks = c("High", "Medium", "Low")
+      ) +
+    labs(
+      subtitle = "Where Each Driver \nFaced the Highest Risk",
+      color = "Accident Rate"
+    ) +
+  annotate("text", x = -82.45, y = 27.305, label = "Bee Ridge Rd",
+           color = "#e34a33", fontface = "bold", size = 3) +
+  annotate("text", x = -82.49, y = 27.325, label = "Beneva Rd",
+           color = "#e34a33", fontface = "bold", size = 3, angle =270)+
+    theme(
+      axis.title = element_blank(),
+      axis.text = element_blank(),
+      axis.ticks = element_blank(),
+      plot.title = element_text(size = 19, face = "bold", hjust = 0.5),
+      plot.subtitle = element_text(size = 14, hjust = 0.5),
+      legend.position = c(0.50,0.04),
+      legend.direction = "horizontal",
+      legend.key.size = unit(0.3, "cm"),
+      legend.text = element_text(size = 8),
+      legend.title = element_text(size = 9)
+    )+
+  guides(color = guide_legend(override.aes = list(size = 4, alpha = 1)))
+
+
+map_count+map_rate
+
+```
