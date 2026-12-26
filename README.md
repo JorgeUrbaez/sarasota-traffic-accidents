@@ -1,6 +1,8 @@
 # Sarasota Traffic Accidents — Final Project
 Jorge Urbaez | Data Visualization | May 2026
 
+**Read the story:** https://jorgeurbaez.github.io/sarasota-traffic-accidents/public_story.html
+
 ---
 
 ## Project Files
@@ -13,7 +15,7 @@ Jorge Urbaez | Data Visualization | May 2026
 
 `Data cleaning And exploration.R` — Data cleaning, EDA, and AADT processing.
 
-`Part_w_ Design_Brief.pdf` — The Part 2 design brief document from Data Viz Final Project.
+`Part_2_Design_Brief.pdf` — The Part 2 design brief document from Data Viz Final Project.
 
 `data/` — All data files used in the project. See data sources below.
 
@@ -40,6 +42,8 @@ install.packages(c("tidyverse", "ggmap", "patchwork", "pdftools", "cleanrmd"))
 **US Accidents dataset**
 Download from Kaggle and place `US_Accidents_March23.csv` inside the `data/` folder:
 https://www.kaggle.com/datasets/sobhanmoosavi/us-accidents
+
+Dataset paper: https://arxiv.org/abs/1909.09638
 
 **AADT (Traffic Volume)**
 Florida Department of Transportation, 2024. Download the PDF from the link below and place it inside the `data/` folder with the filename `1_17_CAADT.pdf`:

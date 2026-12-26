@@ -29,7 +29,7 @@ srq <- srq |>
   )
 avg_acc <- srq |>
   summarise(
-    avg = n()/(max(year) - min(year))
+    avg = n()/n_distinct(year)
   )
 
 srq <- srq |>
@@ -88,18 +88,18 @@ sarasota_map <- get_stadiamap(bbox, zoom = 11, maptype = "alidade_smooth")
 
 Most people assume traffic accidents happen mostly in bad weather or late at night. That's the intuitive answer. Looking at Sarasota's data between 2017 and 2022, it doesn't really check out.
 
-Sarasota averaged
+Sarasota recorded
 
 
 ```{r panel1-yearly-chart, fig.height=4.2}
 
 ggplot() +
-  geom_text(aes(x = 0, y = 0, label = "2,935"),
+  geom_text(aes(x = 0, y = 0, label = scales::comma(nrow(srq))),
             size = 40, fontface = "bold", color = "#e34a33") +
   theme_void()
 ```
 
-About **8** crashes a day. This analysis is specifically about when and where those accidents happened, and what the raw counts don't show on their own.
+crash records from 2017 to 2022. This analysis is specifically about when and where those accidents happened, and what the raw counts don't show on their own.
 
 ---
 
@@ -206,9 +206,9 @@ srq |>
     y = "",
     fill = ""
     ) +
-  annotate("text", x = 0.89, y = 1, label = "Night\n24%",
+  annotate("text", x = 0.89, y = 1, label = "Night\n23%",
            color = "black", fontface = "bold", size = 6) +
-  annotate("text", x = 0.39, y = 1, label = "Day\n76%",
+  annotate("text", x = 0.39, y = 1, label = "Day\n77%",
            color = "white", fontface = "bold", size = 6)+
   theme_minimal() +
   theme(
@@ -219,7 +219,7 @@ srq |>
     )
 ```
 
-**63% of accidents happened in clear weather, and 76% happened during daylight.** Rain and darkness barely factor in. Most accidents happened in conditions most drivers would consider perfectly fine.
+**63% of accidents happened in clear weather, and 77% happened during daylight.** Most crashes happened in clear weather and daylight, partly because that is when most people drive.
 
 What does track with the data is time of day.
 
@@ -255,7 +255,7 @@ ggplot(srq, aes(x = hour, fill = hour %in% c(7,8, 14,15,16,17))) +
     )
 ```
 
-The highest counts are at 8 AM and again between 2 and 5 PM, right in line with morning and afternoon commutes. More cars on the road at the same time means more chances for accidents. Weather wasn't moving the needle; volume was.
+The highest counts are at 8 AM and again between 2 and 5 PM, right in line with morning and afternoon commutes. More cars on the road at the same time means more chances for accidents. Most of them happened in clear weather and daylight, which is also when most people drive.
 
 ---
 
@@ -274,7 +274,7 @@ ggmap(sarasota_map, padding = 0) +
     ) +
 
     theme(
-      plot.margin = margin(0,0,0,0),
+      plot.margin = margin(10,0,0,0),
       axis.title = element_blank(),
       axis.text = element_blank(),
       axis.ticks = element_blank(),
@@ -289,7 +289,7 @@ ggmap(sarasota_map, padding = 0) +
 
 The pattern on the raw count map makes sense — the roads that show the most accidents tend to run through the busiest and most commercially dense parts of the county, where more cars are moving through at any given time. That's real information, and it matters for things like city planning and emergency response.
 
-But it doesn't answer a different question: which roads are disproportionately dangerous per trip taken? To get at that, we can divide the accident count by daily traffic volume using a measure called AADT (Annual Average Daily Traffic). This gives us an accident rate per 10,000 vehicles.
+But it doesn't answer a different question: which roads are disproportionately dangerous for the traffic each road carries? To get at that, we can divide the accident count by daily traffic volume using a measure called AADT (Annual Average Daily Traffic). This gives us an accident rate per 10,000 vehicles.
 
 When you control for traffic volume, some roads that looked alarming on the count map become less so, and some quieter roads start to stand out.
 
@@ -327,7 +327,7 @@ road_analysis |>
   annotate("text", x = 8000, y = 63, label = "Clark Rd",
            color = "#e34a33", fontface = "bold", size = 3.5)+
 
-  annotate("text", x = 98000, y = 42, label = "I-75",
+  annotate("text", x = 98000, y = 43, label = "I-75",
            color = "#fdbb84", fontface = "bold", size = 4) +
 
 
@@ -348,20 +348,21 @@ road_analysis |>
     )
 ```
 
-I-75 has a rate of around 42 accidents per 10,000 vehicles. Bee Ridge Road carries less than a quarter of that traffic and has a rate closer to 76. That's a road most Sarasota drivers probably don't think twice about.
+I-75 has a rate of around 31 accidents per 10,000 vehicles. Bee Ridge Road carries less than a quarter of that traffic and has a rate closer to 76. That's a road most Sarasota drivers probably don't think twice about.
 
 ```{r rate-map, fig.cap="Same accidents, now colored by accident rate per 10,000 vehicles.", fig.height=5.8}
 ggmap(sarasota_map, padding = 0) +
-    geom_point(data = srq_map |> arrange(tier),
+    geom_point(data = srq_map |> arrange(desc(tier)),
                aes(x = Start_Lng, y = Start_Lat, color = tier),
                alpha = 0.5, size = 0.6) +
     scale_color_manual(values = c(
-      "Low"       = "#fee8c8",
-      "Medium"    = "#fdbb84",
-      "High"      = "#e34a33",
+      "Low"       = "#fecc5c",
+      "Medium"    = "#fd8d3c",
+      "High"      = "#bd0026",
       "Unmatched" = "gray80"
     ),
-    breaks = c("High", "Medium", "Low")
+    breaks = c("High", "Medium", "Low"),
+    labels = c("High (60+)", "Medium (30–60)", "Low (under 30)")
       ) +
     labs(
       title = "Some Quieter Roads Were Sarasota's Most Dangerous",
@@ -369,9 +370,9 @@ ggmap(sarasota_map, padding = 0) +
       color = "Rate Tier"
     ) +
   annotate("text", x = -82.45, y = 27.305, label = "Bee Ridge Rd",
-           color = "#e34a33", fontface = "bold", size = 3) +
+           color = "#bd0026", fontface = "bold", size = 3) +
   annotate("text", x = -82.49, y = 27.325, label = "Beneva Rd",
-           color = "#e34a33", fontface = "bold", size = 3, angle =270)+
+           color = "#bd0026", fontface = "bold", size = 3, angle =270)+
     theme(
       axis.title = element_blank(),
       axis.text = element_blank(),
@@ -380,16 +381,16 @@ ggmap(sarasota_map, padding = 0) +
       plot.subtitle = element_text(size = 14, hjust = 0.5),
       legend.position = "top"
     )+
-  guides(color = guide_legend(override.aes = list(size = 4, alpha = 1)))
+  guides(color = guide_legend(title.position = "top", title.hjust = 0.5, override.aes = list(size = 4, alpha = 1)))
 ```
 
 ---
 
 ## So which roads are actually worth worrying about?
 
-The roads with the highest accident rates aren't the highways. They tend to be mid-volume roads that see enough daily traffic to accumulate accidents, but don't have the same controlled-access design that keeps major corridors safer per trip. Things like commercial driveways entering fast-moving lanes, or speed limits that don't really match the road design, likely play a role here.
+The roads with the highest accident rates aren't the highways. They tend to be mid-volume roads that see enough daily traffic to accumulate accidents, but don't have the same controlled-access design that keeps major corridors safer for the traffic each road carries. Things like commercial driveways entering fast-moving lanes, or speed limits that don't really match the road design, likely play a role here.
 
-Bee Ridge Road and Beneva Road are the clearest examples. Bee Ridge has a rate of around 76 accidents per 10,000 vehicles — nearly double I-75's rate of 42 — while carrying less than a quarter of its daily traffic. Beneva Road is close behind at 72. These are roads most Sarasota drivers use regularly without thinking twice about them.
+Bee Ridge Road and Beneva Road are the clearest examples. Bee Ridge has a rate of around 76 accidents per 10,000 vehicles — more than double I-75's rate of 31 — while carrying less than a quarter of its daily traffic. Beneva Road is close behind at 72. These are roads most Sarasota drivers use regularly without thinking twice about them.
 
 ---
 
@@ -421,38 +422,39 @@ map_count <- ggmap(sarasota_map, padding = 0) +
 
 
 map_rate <- ggmap(sarasota_map, padding = 0) +
-    geom_point(data = srq_map |> arrange(tier),
+    geom_point(data = srq_map |> arrange(desc(tier)),
                aes(x = Start_Lng, y = Start_Lat, color = tier),
                alpha = 0.6, size = 0.8) +
     scale_color_manual(values = c(
-      "Low"       = "#fee8c8",
-      "Medium"    = "#fdbb84",
-      "High"      = "#e34a33",
+      "Low"       = "#fecc5c",
+      "Medium"    = "#fd8d3c",
+      "High"      = "#bd0026",
       "Unmatched" = "gray80"
     ),
-    breaks = c("High", "Medium", "Low")
+    breaks = c("High", "Medium", "Low"),
+    labels = c("High (60+)", "Medium (30–60)", "Low (under 30)")
       ) +
     labs(
-      subtitle = "Where Each Driver \nFaced the Highest Risk",
+      subtitle = "Crashes for the Traffic \nEach Road Carries",
       color = "Accident Rate"
     ) +
   annotate("text", x = -82.45, y = 27.305, label = "Bee Ridge Rd",
-           color = "#e34a33", fontface = "bold", size = 3) +
+           color = "#bd0026", fontface = "bold", size = 3) +
   annotate("text", x = -82.49, y = 27.325, label = "Beneva Rd",
-           color = "#e34a33", fontface = "bold", size = 3, angle =270)+
+           color = "#bd0026", fontface = "bold", size = 3, angle =270)+
     theme(
       axis.title = element_blank(),
       axis.text = element_blank(),
       axis.ticks = element_blank(),
       plot.title = element_text(size = 19, face = "bold", hjust = 0.5),
       plot.subtitle = element_text(size = 14, hjust = 0.5),
-      legend.position = c(0.50,0.04),
+      legend.position = "bottom",
       legend.direction = "horizontal",
       legend.key.size = unit(0.3, "cm"),
       legend.text = element_text(size = 8),
       legend.title = element_text(size = 9)
     )+
-  guides(color = guide_legend(override.aes = list(size = 4, alpha = 1)))
+  guides(color = guide_legend(title.position = "top", title.hjust = 0.5, override.aes = list(size = 4, alpha = 1)))
 
 
 map_count+map_rate
@@ -460,7 +462,13 @@ map_count+map_rate
 
 The raw-count map is useful for understanding where the accident burden falls across the city. That's relevant for traffic planning and emergency response. Roads like US-41 and I-75 belong in that conversation.
 
-The rate map is more useful for thinking about personal risk per trip. That's where roads like Bee Ridge and Beneva come up. Using only one of these views gives you an incomplete picture — raw counts show where accidents pile up, rates show where the road itself is more likely to cause one.
+The rate map is more useful for thinking about crashes for the traffic each road carries. That's where roads like Bee Ridge and Beneva come up. Using only one of these views gives you an incomplete picture — raw counts show where accidents pile up, rates show where the road itself is more likely to cause one.
+
+---
+
+## What this doesn't tell you
+
+A few limits are worth keeping in mind. The accident rates don't count road length, so a long road and a short road are compared the same way. The traffic counts are from 2024, while the crashes are from 2017 to 2022. Some crashes may be listed twice. Records also grew a lot after 2019, which may partly reflect how they were collected.
 
 ---
 
@@ -468,7 +476,7 @@ The rate map is more useful for thinking about personal risk per trip. That's wh
 
 **Accident data**
 
-US-Accidents (2016–2023), compiled by Sobhan Moosavi, Mohammad Hossein Samavatian, Srinivasan Parthasarathy, Radu Teodorescu, and Rajiv Ramnath at The Ohio State University. Available on Kaggle. Data was collected via the MapQuest Traffic and Microsoft Bing Map Traffic APIs. Dataset paper: arXiv:1909.09638.
+US-Accidents (2016–2023), compiled by Sobhan Moosavi, Mohammad Hossein Samavatian, Srinivasan Parthasarathy, Radu Teodorescu, and Rajiv Ramnath at The Ohio State University. Available on Kaggle. Data was collected via the MapQuest Traffic and Microsoft Bing Map Traffic APIs. Dataset paper: [arXiv:1909.09638](https://arxiv.org/abs/1909.09638).
 
 **Traffic volume data**
 
